@@ -42,7 +42,7 @@ router.get("/summary", (_req, res) => {
     fallow: fallowCurrent,
     abandoned,
     converted,
-    active_alerts: 0, // populated once the Prompt-2 anomaly engine writes to `alerts`
+    active_alerts: c(`SELECT count(*) c FROM alerts WHERE status IN ('open','assigned','visited')`),
     flood_affected_ha: Number(floodAffectedHa.toFixed(1)),
     planting_progress_pct: plantingProgressPct,
   };
@@ -67,12 +67,21 @@ router.get("/summary", (_req, res) => {
   const openConflicts = c(`SELECT count(*) c FROM conflicts WHERE status IN ('open', 'investigating')`);
   const pendingReviews = c(`SELECT count(*) c FROM review_queue WHERE status = 'pending'`);
 
+  const topAlerts = db.prepare(`
+    SELECT a.id, a.field_id, a.kebele, a.type, a.severity, a.last_seen_at, f.farmer_name, f.area_ha
+    FROM alerts a LEFT JOIN fields f ON f.id = a.field_id
+    WHERE a.status = 'open' AND a.field_id IS NOT NULL
+    ORDER BY CASE a.severity WHEN 'critical' THEN 0 WHEN 'alert' THEN 1 ELSE 2 END ASC, a.last_seen_at DESC
+    LIMIT 5
+  `).all();
+
   res.json({
     totals: { ...totals, open_conflicts: openConflicts, pending_reviews: pendingReviews },
     crop_distribution: cropDistribution,
     condition_trend: conditionTrend,
     recent_events: parseJsonRows(recentEvents as any[], []),
     kebele_counts: kebeleCounts,
+    top_alerts: topAlerts,
   });
 });
 

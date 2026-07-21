@@ -20,12 +20,16 @@ export function MapLayerControl({ value, onChange }: { value: MapLayerToggles; o
 export function MapLegend() {
   return (
     <div className="map-legend">
-      <div className="map-layer-control-title">Condition</div>
+      <div className="map-layer-control-title">Condition (field fill)</div>
       <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#2f7d42" }} /> Good</div>
       <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#b8860b" }} /> Watch</div>
       <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#c0392b" }} /> Stress</div>
       <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#9aa196" }} /> No data (cloud)</div>
       <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#7a7a72" }} /> Abandoned / converted</div>
+      <div className="map-layer-control-title" style={{ marginTop: 8 }}>Alerts (marker outline)</div>
+      <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#b8860b", borderRadius: "50%" }} /> Watch</div>
+      <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#d95926", borderRadius: "50%" }} /> Alert</div>
+      <div className="map-legend-row"><span className="map-legend-swatch" style={{ background: "#c0392b", borderRadius: "50%" }} /> Critical / kebele watch</div>
     </div>
   );
 }

@@ -35,7 +35,7 @@ CREATE TABLE users (
 
 CREATE TABLE sources (
   id TEXT PRIMARY KEY,
-  type TEXT NOT NULL, -- satellite_sentinel2 | satellite_sentinel1 | drone_survey | da_field_visit | farmer_report | cooperative_record | government_import
+  type TEXT NOT NULL, -- satellite_sentinel2 | satellite_sentinel1 | drone_survey | da_field_visit | farmer_report | cooperative_record | government_import | analytics_engine
   name TEXT NOT NULL,
   provider TEXT,
   resolution_m REAL,
@@ -150,6 +150,24 @@ CREATE TABLE conflicts (
   resolution_notes TEXT
 );
 
+CREATE TABLE alerts (
+  id TEXT PRIMARY KEY,
+  field_id TEXT REFERENCES fields(id), -- NULL for kebele_drought_watch (a kebele/crop-cohort-level alert)
+  kebele TEXT NOT NULL,
+  crop TEXT, -- crop cohort context; NULL not expected in practice but kept nullable for safety
+  type TEXT NOT NULL, -- underperformance | no_green_up | possible_flood | possible_conversion | kebele_drought_watch
+  severity TEXT NOT NULL, -- watch | alert | critical
+  detected_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', -- open | assigned | visited | resolved | false_positive
+  assigned_to TEXT REFERENCES users(id),
+  context_json TEXT NOT NULL DEFAULT '{}',
+  resolution_code TEXT, -- waterlogging | pest | disease | nutrient | drought | late_planting | flood | converted | other | no_issue_found
+  resolution_notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE audit_log (
   id TEXT PRIMARY KEY,
   -- No REFERENCES users(id): unauthenticated mutations record the sentinel "anonymous"
@@ -178,3 +196,7 @@ CREATE INDEX idx_conflicts_status ON conflicts(status);
 CREATE INDEX idx_conflicts_field ON conflicts(field_id);
 CREATE INDEX idx_review_queue_status ON review_queue(status);
 CREATE INDEX idx_audit_log_entity ON audit_log(entity_type, entity_id);
+CREATE INDEX idx_alerts_field ON alerts(field_id);
+CREATE INDEX idx_alerts_status ON alerts(status);
+CREATE INDEX idx_alerts_kebele ON alerts(kebele);
+CREATE INDEX idx_alerts_type ON alerts(type);

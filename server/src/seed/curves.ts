@@ -27,20 +27,36 @@ export interface CurveParams {
   fallRate: number;
 }
 
-// Peak lands ~60-75 days after planting (per spec), with a ~50-day rise/fall spread
-// around that plateau center — a standard double-logistic phenology shape.
-export function curveParamsFor(crop: string, rng: Rng): CurveParams {
-  const [peakLo, peakHi] = PEAK_NDVI_RANGE[crop] ?? [0.5, 0.7];
-  const [bareLo, bareHi] = BARE_SOIL_NDVI_RANGE;
-  const plateauCenter = rng.int(60, 75);
+export interface TimingParams { riseCenter: number; riseRate: number; fallCenter: number; fallRate: number; }
+export interface MagnitudeParams { bare: number; peak: number; }
+
+// Rise/fall TIMING (when the crop greens up and senesces) — kept stable per field+crop
+// across years by the caller (see genSeries.ts): a given farmer plants and manages a
+// given field at similar relative timing year to year, so this should NOT be
+// re-randomized every season. Independently re-randomizing it was the single biggest
+// source of false positives when the Prompt-2 anomaly engine compared a field against
+// its own history: a multi-week timing shift at a fixed calendar date reads as a huge
+// swing even with no real change in crop health.
+export function timingParamsFor(rng: Rng): TimingParams {
+  const plateauCenter = rng.int(60, 75); // days after planting
   return {
-    bare: rng.float(bareLo, bareHi),
-    peak: rng.float(peakLo, peakHi),
     riseCenter: plateauCenter - rng.int(20, 28),
     riseRate: rng.float(0.09, 0.13),
     fallCenter: plateauCenter + rng.int(20, 30),
     fallRate: rng.float(0.07, 0.11),
   };
+}
+
+// Peak/bare MAGNITUDE — redrawn every year: real season-to-season yield variation
+// (weather, management) genuinely does vary the canopy density a field reaches.
+export function magnitudeParamsFor(crop: string, rng: Rng): MagnitudeParams {
+  const [peakLo, peakHi] = PEAK_NDVI_RANGE[crop] ?? [0.5, 0.7];
+  const [bareLo, bareHi] = BARE_SOIL_NDVI_RANGE;
+  return { bare: rng.float(bareLo, bareHi), peak: rng.float(peakLo, peakHi) };
+}
+
+export function curveParamsFor(crop: string, rng: Rng): CurveParams {
+  return { ...magnitudeParamsFor(crop, rng), ...timingParamsFor(rng) };
 }
 
 export interface YearCurveCtx {

@@ -10,6 +10,7 @@ import reviewQueueRouter from "./routes/reviewQueue.js";
 import conflictsRouter from "./routes/conflicts.js";
 import reportsRouter from "./routes/reports.js";
 import adminRouter from "./routes/admin.js";
+import alertsRouter from "./routes/alerts.js";
 
 export const app = express();
 
@@ -35,6 +36,7 @@ app.use("/api/review-queue", reviewQueueRouter);
 app.use("/api/conflicts", conflictsRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/alerts", alertsRouter);
 
 app.use((req, res) => {
   res.status(404).json({ error: "Not found", path: req.originalUrl });

@@ -1,6 +1,9 @@
 import { Rng } from "./rng.js";
 import { BARE_SOIL_NDVI_RANGE, PEAK_NDVI_RANGE } from "./cropData.js";
-import { addDays, cloudInfoFor, curveParamsFor, deriveNdmi, sampleNdvi, sampleVv, type YearCurveCtx } from "./curves.js";
+import {
+  addDays, cloudInfoFor, deriveNdmi, magnitudeParamsFor, sampleNdvi, sampleVv, timingParamsFor,
+  type TimingParams, type YearCurveCtx,
+} from "./curves.js";
 import type { FieldGen, FieldSeasonGen, SeasonForFn, SeriesRow, StorylineOverlays } from "./types.js";
 
 const rng = new Rng(20260722);
@@ -8,6 +11,19 @@ const YEARS = [2023, 2024, 2025];
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
+
+// A field's phenology TIMING (green-up/senescence pace) is stable across years for the
+// same crop; only magnitude (bare/peak) is redrawn per year. See curves.ts.
+const timingCache = new Map<string, TimingParams>();
+function timingFor(fieldId: string, crop: string): TimingParams {
+  const key = `${fieldId}::${crop}`;
+  let timing = timingCache.get(key);
+  if (!timing) {
+    timing = timingParamsFor(rng);
+    timingCache.set(key, timing);
+  }
+  return timing;
+}
 
 function buildYearCurveCtx(
   field: FieldGen,
@@ -32,7 +48,9 @@ function buildYearCurveCtx(
 
   const override = overlays.mismatchOverrides.get(field.id);
   const curveCrop = override && override.year === year ? override.overrideCrop : season.crop;
-  const params = curveParamsFor(curveCrop, rng);
+  const magnitude = magnitudeParamsFor(curveCrop, rng);
+  const timing = timingFor(field.id, curveCrop);
+  const params = { ...magnitude, ...timing };
   const ctx: YearCurveCtx = { kind: "seasonal", bare: params.bare, params, plantingDate: season._plantingDate! };
 
   if (year === 2025) {

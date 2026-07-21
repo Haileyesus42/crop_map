@@ -1,24 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { Sprout, MapPinned, BellRing, Waves, Inbox, GitMerge, Activity } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Sprout, MapPinned, BellRing, Waves, Inbox, GitMerge, Activity, ChevronRight } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/common/PageHeader";
 import { StatTile } from "../components/common/StatTile";
 import { SectionCard } from "../components/common/SectionCard";
-import { LoadingState, ErrorState } from "../components/common/States";
+import { Badge } from "../components/common/Badge";
+import { LoadingState, ErrorState, EmptyState } from "../components/common/States";
 import { DashboardApi } from "../api/resources";
-import { formatHa, formatNumber, EVENT_TYPE_LABEL, timeAgo, titleCase } from "../lib/format";
+import { formatHa, formatNumber, EVENT_TYPE_LABEL, timeAgo, titleCase, ALERT_SEVERITY_COLOR, ALERT_TYPE_LABEL } from "../lib/format";
 import { cropColor } from "../lib/cropColors";
 import { useChartColors } from "../components/charts/chartTheme";
 
 export function DashboardPage() {
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["dashboard-summary"], queryFn: DashboardApi.summary });
   const colors = useChartColors();
+  const navigate = useNavigate();
 
   if (isLoading) return <LoadingState label="Loading dashboard…" />;
   if (error || !data) return <ErrorState message={(error as Error)?.message} onRetry={() => refetch()} />;
 
-  const { totals, crop_distribution, recent_events } = data;
+  const { totals, crop_distribution, recent_events, top_alerts } = data;
   const cultivatedPct = totals.total_fields > 0 ? Math.round((totals.cultivated / totals.total_fields) * 100) : 0;
 
   return (
@@ -28,7 +30,7 @@ export function DashboardPage() {
       <div className="stat-grid" style={{ marginBottom: "var(--space-5)" }}>
         <StatTile icon={<MapPinned size={17} />} label="Total fields" value={formatNumber(totals.total_fields)} tone="brand" />
         <StatTile icon={<Sprout size={17} />} label="Total area monitored" value={formatHa(totals.total_area_ha)} tone="success" />
-        <StatTile icon={<BellRing size={17} />} label="Open alerts" value={formatNumber(totals.active_alerts)} tone="warning" />
+        <StatTile icon={<BellRing size={17} />} label="Open alerts" value={formatNumber(totals.active_alerts)} tone="warning" onClick={() => navigate("/alerts")} />
         <StatTile icon={<Waves size={17} />} label="Flood-affected area" value={formatHa(totals.flood_affected_ha)} tone="info" />
         <StatTile icon={<Inbox size={17} />} label="Pending reviews" value={formatNumber(totals.pending_reviews)} tone="accent" />
         <StatTile icon={<GitMerge size={17} />} label="Open conflicts" value={formatNumber(totals.open_conflicts)} tone="danger" />
@@ -79,6 +81,32 @@ export function DashboardPage() {
           </div>
         </SectionCard>
       </div>
+
+      <SectionCard
+        title="Top fields needing a visit"
+        subtitle="Highest-severity open alerts"
+        action={<Link to="/alerts" className="btn btn-secondary btn-sm">View all alerts</Link>}
+        padded={false}
+        bodyStyle={{ marginBottom: "var(--space-4)" }}
+      >
+        {(!top_alerts || top_alerts.length === 0) ? (
+          <div style={{ padding: "var(--space-5)" }}><EmptyState title="No open field alerts right now" /></div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {top_alerts.map((a: any) => (
+              <Link key={a.id} to={`/alerts/${a.id}`} className="dash-row" style={{ padding: "10px 20px", borderBottom: "1px solid var(--border-default)" }}>
+                <Badge tone={ALERT_SEVERITY_COLOR[a.severity]}>{titleCase(a.severity)}</Badge>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{ALERT_TYPE_LABEL[a.type] ?? titleCase(a.type)}</div>
+                  <div className="text-secondary" style={{ fontSize: 12 }}>{a.field_id} · {a.kebele} · {a.farmer_name}</div>
+                </div>
+                <span className="text-tertiary" style={{ fontSize: 11.5, flexShrink: 0 }}>{timeAgo(a.last_seen_at)}</span>
+                <ChevronRight size={15} className="text-tertiary" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </SectionCard>
 
       <SectionCard title="Recent activity" action={<Link to="/timeline" className="btn btn-secondary btn-sm">View timeline</Link>} padded={false}>
         <div style={{ display: "flex", flexDirection: "column" }}>

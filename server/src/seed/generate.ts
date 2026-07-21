@@ -168,6 +168,24 @@ function pickCrop(field: FieldGen): string {
   return rng.weighted(pool);
 }
 
+// A given farmer plants a given field at roughly the same time every year (weather
+// pulls it a week or two either way, but not across the whole sow window) — so anchor
+// each field+crop to a preferred sow/harvest doy the first time it's seen, and only
+// jitter modestly around it thereafter. Fully independent year-to-year planting dates
+// (the original design) meant the self-baseline method the anomaly engine relies on
+// was comparing unrelated points in the growth curve at a fixed calendar date, which
+// showed up as enormous spurious deficits during calibration.
+const preferredSowDoy = new Map<string, number>();
+const preferredHarvestDoy = new Map<string, number>();
+function anchoredDoy(cache: Map<string, number>, key: string, lo: number, hi: number, jitter: number): number {
+  let base = cache.get(key);
+  if (base === undefined) {
+    base = rng.int(lo, hi);
+    cache.set(key, base);
+  }
+  return Math.max(lo, Math.min(hi, base + rng.int(-jitter, jitter)));
+}
+
 // Smallholder rotation has real year-to-year persistence — farmers mostly replant the
 // same staple. 70% chance of repeating the previous year's crop keeps same-field,
 // cross-year NDVI comparisons meaningful (both for the demo and for the self-baseline
@@ -182,8 +200,11 @@ function makeBaselineSeason(field: FieldGen, year: number, prevCrop: string | nu
   }
   const crop = prevCrop && rng.bool(0.7) ? prevCrop : pickCrop(field);
   const cal = calendarFor(crop)!;
-  const plantingDate = dateFromDoy(year, rng.int(cal.sowStartDoy, cal.sowEndDoy));
-  const expectedHarvest = dateFromDoy(year, rng.int(cal.harvestStartDoy, cal.harvestEndDoy));
+  const cropKey = `${field.id}::${crop}`;
+  const sowDoy = anchoredDoy(preferredSowDoy, cropKey, cal.sowStartDoy, cal.sowEndDoy, 7);
+  const harvestDoy = anchoredDoy(preferredHarvestDoy, cropKey, cal.harvestStartDoy, cal.harvestEndDoy, 7);
+  const plantingDate = dateFromDoy(year, sowDoy);
+  const expectedHarvest = dateFromDoy(year, harvestDoy);
   const yearEnd = new Date(Date.UTC(year, 11, 31));
   const rawActual = addDays(expectedHarvest, rng.int(-5, 15));
   const actualHarvest = rawActual > yearEnd ? yearEnd : rawActual;

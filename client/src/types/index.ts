@@ -175,3 +175,39 @@ export interface UserRow {
 }
 
 export interface Paginated<T> { items: T[]; total: number; page: number; limit: number; }
+
+export type AlertType = "underperformance" | "no_green_up" | "possible_flood" | "possible_conversion" | "kebele_drought_watch";
+export type AlertSeverity = "watch" | "alert" | "critical";
+export type AlertStatus = "open" | "assigned" | "visited" | "resolved" | "false_positive";
+
+export interface Alert {
+  id: string;
+  field_id: string | null;
+  kebele: string;
+  crop: string | null;
+  type: AlertType;
+  severity: AlertSeverity;
+  detected_at: string;
+  last_seen_at: string;
+  status: AlertStatus;
+  assigned_to: string | null;
+  assigned_to_name?: string;
+  context_json: Record<string, any> & { explanation: string };
+  resolution_code: string | null;
+  resolution_notes: string | null;
+  created_at: string;
+  updated_at: string;
+  field_kebele?: string;
+  farmer_name?: string;
+  centroid_lat?: number | null;
+  centroid_lng?: number | null;
+  area_ha?: number;
+}
+
+export interface AlertDetail extends Alert {
+  field: Field | null;
+  current_season: FieldSeason | null;
+  calendar: CropCalendar[];
+  series: SeriesPoint[];
+  s1_series: S1Point[];
+}

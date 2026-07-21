@@ -6,6 +6,7 @@ import { FieldsPage } from "./pages/FieldsPage";
 import { FieldDetailPage } from "./pages/FieldDetailPage";
 import { TimelineExplorerPage } from "./pages/TimelineExplorerPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { AlertDetailPage } from "./pages/AlertDetailPage";
 import { ReviewQueuePage } from "./pages/ReviewQueuePage";
 import { ConflictsPage } from "./pages/ConflictsPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
@@ -25,6 +26,7 @@ export function App() {
           <Route path="/fields/:id" element={<FieldDetailPage />} />
           <Route path="/timeline" element={<TimelineExplorerPage />} />
           <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/alerts/:id" element={<AlertDetailPage />} />
           <Route path="/review-queue" element={<ReviewQueuePage />} />
           <Route path="/conflicts" element={<ConflictsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />

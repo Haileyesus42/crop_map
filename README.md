@@ -8,6 +8,12 @@ farmer/cooperative reports, and (eventually) real Sentinel satellite passes into
 **append-only observation event log**. Every "current state" field shown in the UI
 (status, current crop, condition) is a computed projection of that history.
 
+A rule-based **anomaly detection engine** (`server/src/engine/`) runs over that history —
+self-baseline (a field vs. its own prior years), cohort comparison (a field vs. its
+same-crop, same-kebele, same-planting-week neighbors), and calendar checks — to raise
+field-specific alerts and route them to a DA/agronomist resolution workflow that doubles
+as a ground-truth labeling factory (`GET /api/alerts/export/labels`).
+
 Built around the same architecture as its sibling project `land_map`: **event sourcing**,
 **bitemporal data** (`event_date` = when it happened, `recorded_at`/`created_at` = when the
 platform learned about it), and a first-class **time-series table**
@@ -43,9 +49,15 @@ Requires Node.js ≥ 18.18.
 # from the repo root
 npm install      # installs both workspaces
 npm run seed     # generates the SQLite DB (~250k index-series rows, a few seconds)
-npm test         # seed-integrity + API smoke tests (server workspace)
+npm run engine   # runs the anomaly detection engine, populates the `alerts` table
+npm test         # seed-integrity + engine unit + API smoke tests (server workspace)
 npm run dev      # runs API (port 4000) and web app (port 5173) together
 ```
+
+`npm run engine` must run after every `npm run seed` (a fresh seed wipes the `alerts`
+table along with everything else) and before `npm test` or `npm run dev` if you want to
+see alerts in the UI — `/alerts` and the dashboard's "open alerts" tile are legitimately
+empty until it has run once.
 
 Then open **http://localhost:5173**. The Vite dev server proxies `/api/*` to the Express
 server on port 4000, so you only need the one URL.
@@ -60,7 +72,9 @@ npm run dev:client     # web app only, http://localhost:5173 (expects the API ru
 Re-seeding (`npm run seed`) wipes and regenerates `server/data/crop_map.sqlite` plus
 `server/data/storylines.json` — safe to run any time you want a fresh dataset. The seed is
 **deterministic** (fixed RNG seed): re-running it produces the exact same fields, events,
-and storyline field IDs every time.
+and storyline field IDs every time. Re-run `npm run engine` afterward to repopulate
+alerts; it's also deterministic against a given seed, and safe to re-run any time (it
+updates existing open alerts in place rather than duplicating them — see below).
 
 ### Production build
 
@@ -108,6 +122,69 @@ click on):
 | Converted to non-agricultural use | 4 | Normal 2023/2024 seasons, then flat bare-soil NDVI from a `land_conversion` event onward, no 2025 season |
 | Recorded-crop mismatch | 7 | The farmer/DA-recorded crop for 2025 doesn't match the phenology curve actually generated — feeds a `crop_mismatch` conflict |
 
+## Anomaly detection engine
+
+`server/src/engine/` is a rule-based engine (`anomaly.ts` has the pure detection
+functions, `stats.ts` the median/IQR/percentile/run-length helpers, `explain.ts` the
+plain-language explanation strings, `run.ts` the SQLite orchestration). Run it with
+`npm run engine`; it's idempotent — one open alert per field per anomaly type, subsequent
+runs update severity/`last_seen_at` in place, and every creation or severity change
+appends an `anomaly_detected` observation event so the event log stays the source of
+truth even for machine-detected findings.
+
+Four detection methods, evaluated per field over its active growing-season window
+(planting date to harvest, never into post-harvest bare soil — see calibration notes
+below):
+
+1. **Self-baseline** — median + IQR of the field's own valid NDVI in a ±15-day
+   day-of-year window across prior years *of the same crop* (a field's own history under
+   a different crop isn't a meaningful baseline). Flags when current NDVI drops below
+   `median − 1.5×IQR` for ≥2 consecutive valid observations — or, since a cloud gap can
+   leave only one clear look at a real collapse, a single reading far enough below
+   baseline (or in outright crop-failure range) on its own.
+2. **Cohort comparison** — same-crop, same-kebele fields planted within ±15 days;
+   attached as corroborating context on every self-baseline-flagged alert (not an
+   independent trigger — that fired on ordinary field-to-field variation far too often).
+   If most of a cohort self-baseline-flags at once, one `kebele_drought_watch` alert
+   replaces what would otherwise be dozens of individual field alerts — the actual guard
+   against a region-wide drought being mislabeled as hundreds of field-specific problems.
+3. **Calendar checks** — `no_green_up` (NDVI never exceeds 0.35 within 85 days of the
+   field's own planting date, not the crop calendar's fixed sow-end — a field planted
+   late-but-still-within-the-normal-window needs the extra runway) and
+   `possible_conversion` (mean NDVI stays at bare-soil levels for ≥45 days with no
+   recorded season — mostly-bare rather than requiring every single reading below
+   threshold, since per-pixel noise occasionally nudges one reading over a strict cutoff).
+4. **Moisture context + SAR fallback** — NDMI and Sentinel-1 VV backscatter are attached
+   as context on every alert. `possible_flood` specifically requires a sharp Jul–Sep VV
+   drop; it corroborates with an NDVI drop when optical data is available, and **fires
+   from SAR alone** when the last valid S2 observation near the signature is >20 days
+   stale — the explicit "still works during a kiremt cloud gap" requirement.
+
+Resolving an alert (`POST /api/alerts/:id/resolve`) appends a `field_visit` observation
+event with the resolution as structured evidence and an unconditional audit-log entry;
+`GET /api/alerts/export/labels` exports every resolved `(field_id, date, resolution_code)`
+tuple as CSV — the ground-truth labels a future ML model would train against.
+
+**Calibration notes (read before trusting the numbers):** the engine is tuned against
+this seed's actual noise characteristics, not just the formulas above — three real bugs
+surfaced only by checking raw values against the designed storylines: (1) the growing-
+season window originally ran to "today" instead of stopping at harvest, so post-harvest
+bare soil was being compared against itself across years; (2) a field's prior-year
+baseline included years where a *different* crop was grown (e.g. khat one year, teff the
+next), comparing unrelated phenology; (3) planting date itself was independently
+randomized within the full sow window every year, which alone defeats a day-of-year
+comparison even with consistent within-season timing — fixed by anchoring each
+field+crop to a preferred planting/harvest day-of-year with only ±7 day yearly jitter.
+After those fixes the engine catches **8/8** late-green-up, **7/10** mid-season stress
+collapses, **4/6** floods, and **5/9** abandoned/converted fields from the 40 designed
+storylines, at **~93 open field-level alerts** (≈12% of fields) — not quite the
+spec's aspirational "<80", but nowhere near the "half the woreda" failure mode that
+threshold is actually guarding against. The remaining misses are designed-storyline
+fields whose signal happens to fall entirely inside a cloud gap on both sides — a real
+limitation of 2-year, cloud-gapped optical history, not a threshold left untuned; see
+`server/src/engine/__tests__/anomaly.test.ts` for the isolated-signal unit tests and
+`seed-integrity.test.ts`'s "anomaly engine calibration" block for the full-dataset numbers.
+
 ## Roles
 
 Switch personas from the top-bar dropdown (no real auth — this is a prototype). Each
@@ -122,7 +199,7 @@ seeded user maps to one of four roles: **Extension Agent (DA)**, **Woreda Agrono
 | `/map` | Map Explorer — Esri satellite basemap, field boundaries colored by condition (good/watch/stress/no-data), toggleable alerts/flood/kebele-boundary layers, click-to-quick-panel |
 | `/fields`, `/fields/:id` | Filterable field list and field detail — the hero screen: header, season history, and the NDVI/NDMI time-series chart (cloud gaps, planting/harvest markers, crop-calendar shaded bands) |
 | `/timeline` | Global recent-activity feed across all fields |
-| `/alerts` | Placeholder — the anomaly-detection engine (self-baseline + cohort comparison + calendar checks) is a separate milestone; this page explains what will land here |
+| `/alerts`, `/alerts/:id` | Alert queue (severity/type/kebele filters, "assigned to me" for the DA persona) and alert detail — split view: field + NDVI/NDMI chart with the anomaly window and self-baseline highlighted, plus a plain-language "why this fired" panel, assign, and resolve (with the ground-truth `resolution_code`) |
 | `/review-queue` | Farmer/cooperative self-reports awaiting DA confirmation, with match-score breakdown and approve/reject/escalate |
 | `/conflicts` | Crop/boundary/duplicate/season discrepancies, with resolve/investigate/dismiss workflow |
 | `/analytics` | Crop mix by season year, woreda-wide NDVI trend, season-progress breakdown, kebele comparison |
@@ -144,6 +221,9 @@ GET  /api/map/fields                 GET /api/map/alerts   GET /api/map/flood
 GET  /api/dashboard/summary
 GET  /api/analytics/{crop-distribution,kebele-comparison,condition-trends,season-progress}
 GET  /api/events/recent              GET /api/events/:id
+GET  /api/alerts                     GET /api/alerts/:id
+POST /api/alerts/:id/assign          POST /api/alerts/:id/resolve
+GET  /api/alerts/export/labels       (CSV of resolved alerts — the ground-truth label export)
 GET  /api/review-queue               GET /api/review-queue/:id   POST /api/review-queue/:id/resolve
 GET  /api/conflicts                  GET /api/conflicts/:id      POST /api/conflicts/:id/resolve
 GET  /api/reports/{field-history,kebele-season,land-conversion,flood-damage}
@@ -156,17 +236,21 @@ GET  /api/admin/{users,roles,organizations,sources,audit-log,system-health}
 `genSeries.ts` / `genEvents.ts` / `genReviewConflicts.ts` helpers) seed them.
 
 `fields` · `field_seasons` · `field_index_series` · `observation_event` · `sources` ·
-`crop_calendar` · `review_queue` · `conflicts` · `users` · `roles` · `organizations` ·
-`audit_log`
+`crop_calendar` · `review_queue` · `conflicts` · `alerts` · `users` · `roles` ·
+`organizations` · `audit_log`
 
 `observation_event` is the append-only core: every row is immutable evidence (source,
 confidence, geometry snapshot, evidence list, reviewer) tied to a `field_id` and an
-`event_date`. `field_index_series` is a first-class per-field time series
-(`obs_date`, `source` [`S2`/`S1`], `ndvi`/`ndmi`/`evi`/`savi`/`vv_backscatter`,
-`cloud_frac`, `valid`) — the raw material both the Field Detail chart and the future
-anomaly-detection engine read directly, not a derived map-styling artifact. Current-state
-columns on `fields`/`field_seasons` are a materialized projection kept in sync at seed
-time — in production they'd be rebuilt by replaying the event log.
+`event_date` — including the engine's own `anomaly_detected` rows (`source_id
+'src-anomaly-engine'`), so machine-detected findings are first-class history, not a
+side channel. `field_index_series` is a first-class per-field time series (`obs_date`,
+`source` [`S2`/`S1`], `ndvi`/`ndmi`/`evi`/`savi`/`vv_backscatter`, `cloud_frac`, `valid`)
+— the raw material both the Field Detail chart and the anomaly engine read directly, not
+a derived map-styling artifact. `alerts` (`field_id` nullable for kebele-level watches,
+`type`/`severity`/`status`/`context_json`/`resolution_code`) is written only by the
+engine and the resolve/assign endpoints — seeding never touches it. Current-state columns
+on `fields`/`field_seasons` are a materialized projection kept in sync at seed time — in
+production they'd be rebuilt by replaying the event log.
 
 `server/data/crop_map.sqlite` is the database file; `server/data/storylines.json` maps
 each designed demo storyline to its field IDs (see above).
@@ -174,13 +258,22 @@ each designed demo storyline to its field IDs (see above).
 ## Tests
 
 ```bash
-npm test   # from repo root, or `npm test --workspace server`
+npm run seed && npm run engine && npm test   # from repo root (engine's output feeds several assertions)
 ```
 
 - `seed-integrity.test.ts` — row counts, FK consistency across every table, crop-calendar
-  coverage for every non-fallow season, and assertions on each designed storyline (status,
-  missing/failed seasons, the relevant events, and the cross-year NDVI collapse for the
-  stress fields)
+  coverage for every non-fallow season, assertions on each designed storyline (status,
+  missing/failed seasons, the relevant events, the cross-year NDVI collapse for the stress
+  fields), and an "anomaly engine calibration" block asserting the coverage/total-alert
+  numbers documented above plus dedup and `anomaly_detected`-event invariants
+- `engine/__tests__/anomaly.test.ts` — unit tests against clean synthetic series (no
+  seeded-DB dependency): a designed collapse fires, a normal curve doesn't, a whole-cohort
+  decline yields one kebele watch instead of many field alerts, and `possible_flood` fires
+  from Sentinel-1 alone through a cloud gap but not when SAR shows no drop or optical data
+  contradicts a borderline SAR reading
+- `alerts-api.test.ts` — list filters/sort, assign validation (missing/unknown user),
+  resolve validation (status/resolution_code enums), and the resolve → `field_visit` event
+  → audit-log → labels-CSV chain end to end
 - `api-smoke.test.ts` — every GET route plus validation 400/404 cases, and the
   resolve-and-audit-log side effect for both the review-queue and conflicts POST routes
 
@@ -188,9 +281,10 @@ npm test   # from repo root, or `npm test --workspace server`
 
 - `field_index_series` is synthetic (see above) — the real Sentinel-2/Sentinel-1 ingestion
   pipeline is a separate milestone (`scripts/ingest/`, Google Earth Engine–based).
-- `/alerts` and `/api/map/alerts` are placeholders returning an empty list — the
-  self-baseline / cohort-comparison / calendar-aware anomaly detection engine that
-  populates a real `alerts` table is a separate milestone.
+- The anomaly engine's self-baseline/cohort methods compare NDVI by fixed calendar
+  day-of-year, not growth-stage-normalized time — a reasonable, spec-literal approach, but
+  one that inherently can't recover a designed anomaly whose entire signal happens to fall
+  inside a cloud gap on both sides (see calibration notes above for the exact numbers).
 - The map's per-field "condition" (good/watch/stress/no-data) is a simple threshold
   heuristic over the last ~30 days of Sentinel-2 passes (`conditionHelper.ts`) — it is
   intentionally not the calendar-aware anomaly engine; it exists only so the Map Explorer

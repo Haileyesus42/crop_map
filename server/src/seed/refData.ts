@@ -25,6 +25,7 @@ export const SOURCES = [
   { id: "src-farmer-report", type: "farmer_report", name: "Farmer Self-Report", provider: "Public Submission", resolution_m: null, reliability_score: 0.55 },
   { id: "src-coop-record", type: "cooperative_record", name: "Cooperative Record", provider: "Farmers' Cooperative", resolution_m: null, reliability_score: 0.78 },
   { id: "src-gov-import", type: "government_import", name: "Bureau Records Import", provider: "Amhara Bureau of Agriculture", resolution_m: null, reliability_score: 0.85 },
+  { id: "src-anomaly-engine", type: "analytics_engine", name: "Anomaly Detection Engine", provider: "Internal", resolution_m: null, reliability_score: 0.75 },
 ] as const;
 
 export const EVENT_TYPE_META: Record<string, { label: string; category: "administrative" | "agronomic" | "monitoring" | "hazard" }> = {

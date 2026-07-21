@@ -36,7 +36,7 @@ export function MapExplorerPage() {
         {layers.fields && <FieldPolygonsLayer fields={fields as any} onFieldClick={setSelectedFieldId} />}
         {layers.kebeleBoundaries && <KebeleBoundariesLayer fields={kebelePoints} />}
         {layers.flood && floodQuery.data && <FloodLayer items={floodQuery.data.items} onFieldClick={setSelectedFieldId} />}
-        {layers.alerts && alertsQuery.data && <AlertsLayer items={alertsQuery.data.items} onFieldClick={setSelectedFieldId} />}
+        {layers.alerts && alertsQuery.data && <AlertsLayer items={alertsQuery.data.items} fields={kebelePoints} onFieldClick={setSelectedFieldId} />}
       </MapContainer>
 
       <MapLayerControl value={layers} onChange={setLayers} />

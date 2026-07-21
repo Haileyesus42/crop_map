@@ -17,10 +17,17 @@ const PLANTING_COLOR = "#1b4d28";
 const HARVEST_COLOR = "#92650e";
 const PEAK_BAND_COLOR = "#8ec59a";
 const SOW_BAND_COLOR = "#f6ecd3";
+const ANOMALY_BAND_COLOR = "#c0392b";
+const BASELINE_LINE_COLOR = "#2a78d6";
+
+export interface AnomalyWindow { start: string; end: string; label?: string; }
 
 export function FieldIndexChart({
-  points, seasons, calendar, height = 340,
-}: { points: SeriesPoint[]; seasons: FieldSeason[]; calendar: CropCalendar[]; height?: number }) {
+  points, seasons, calendar, height = 340, anomalyWindow, baselineMedian,
+}: {
+  points: SeriesPoint[]; seasons: FieldSeason[]; calendar: CropCalendar[]; height?: number;
+  anomalyWindow?: AnomalyWindow; baselineMedian?: number | null;
+}) {
   const colors = useChartColors();
   const axisProps = chartAxisProps(colors.muted, colors.axis);
   const gridProps = chartGridProps(colors.grid);
@@ -70,6 +77,9 @@ export function FieldIndexChart({
     return out;
   }, [seasons, calendar, snapToObsDate]);
 
+  const anomalyX1 = anomalyWindow && snapToObsDate(anomalyWindow.start);
+  const anomalyX2 = anomalyWindow && snapToObsDate(anomalyWindow.end);
+
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -90,6 +100,15 @@ export function FieldIndexChart({
         {bands.map((b, i) => (
           <ReferenceArea key={`peak-${i}`} x1={b.peakStart} x2={b.peakEnd} fill={PEAK_BAND_COLOR} fillOpacity={0.28} ifOverflow="visible" />
         ))}
+
+        {anomalyX1 && anomalyX2 && (
+          <ReferenceArea x1={anomalyX1} x2={anomalyX2} fill={ANOMALY_BAND_COLOR} fillOpacity={0.18} ifOverflow="visible"
+            label={{ value: anomalyWindow?.label ?? "Anomaly window", position: "insideTop", fontSize: 10, fill: ANOMALY_BAND_COLOR }} />
+        )}
+        {baselineMedian != null && (
+          <ReferenceLine y={baselineMedian} stroke={BASELINE_LINE_COLOR} strokeDasharray="2 3" ifOverflow="visible"
+            label={{ value: "3-yr baseline", position: "insideBottomLeft", fontSize: 10, fill: BASELINE_LINE_COLOR }} />
+        )}
 
         {seasons.map((s) => {
           const x = s.planting_date && snapToObsDate(s.planting_date);

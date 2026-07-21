@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  Conflict, Field, FieldDetail, FieldSeriesResponse, ObservationEvent, Paginated,
+  Alert, AlertDetail, Conflict, Field, FieldDetail, FieldSeriesResponse, ObservationEvent, Paginated,
   ReviewQueueItem, UserRow,
 } from "../types";
 
@@ -20,6 +20,15 @@ export const MapApi = {
   fields: (params?: Record<string, any>) => api.get<{ items: (Field & { condition: string; latest_ndvi: number | null })[] }>("/map/fields", params),
   alerts: () => api.get<{ items: any[] }>("/map/alerts"),
   flood: () => api.get<{ items: any[] }>("/map/flood"),
+};
+
+export const AlertsApi = {
+  list: (params?: Record<string, any>) => api.get<Paginated<Alert>>("/alerts", params),
+  get: (id: string) => api.get<AlertDetail>(`/alerts/${id}`),
+  assign: (id: string, userId: string) => api.post<Alert>(`/alerts/${id}/assign`, { user_id: userId }),
+  resolve: (id: string, body: { status: string; resolution_code: string; notes?: string; userId?: string }) =>
+    api.post<Alert>(`/alerts/${id}/resolve`, body),
+  exportLabelsUrl: () => "/api/alerts/export/labels",
 };
 
 export const DashboardApi = {

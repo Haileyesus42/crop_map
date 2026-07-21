@@ -93,7 +93,24 @@ export const STATUS_COLOR: Record<string, string> = {
   verified: "green", auto_confirmed: "blue",
   planted: "blue", growing: "green", harvested: "brand", failed: "red",
   good: "green", watch: "amber", stress: "red", no_data: "gray",
+  assigned: "blue", visited: "teal", false_positive: "gray",
 };
+
+export const ALERT_SEVERITY_COLOR: Record<string, string> = {
+  watch: "amber", alert: "red", critical: "red",
+};
+
+export const ALERT_TYPE_LABEL: Record<string, string> = {
+  underperformance: "Underperformance",
+  no_green_up: "No Green-Up",
+  possible_flood: "Possible Flood",
+  possible_conversion: "Possible Conversion",
+  kebele_drought_watch: "Kebele Drought Watch",
+};
+
+export const RESOLUTION_CODES = [
+  "waterlogging", "pest", "disease", "nutrient", "drought", "late_planting", "flood", "converted", "other", "no_issue_found",
+] as const;
 
 export function confidenceColor(c: number): string {
   if (c >= 0.85) return "var(--success-500)";

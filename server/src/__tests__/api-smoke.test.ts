@@ -121,10 +121,13 @@ describe("GET /api/map/*", () => {
     expect(["good", "watch", "stress", "no_data"]).toContain(res.body.items[0].condition);
   });
 
-  it("returns an empty alerts placeholder", async () => {
+  it("returns open alerts (populated once `npm run engine` has run)", async () => {
     const res = await request(app).get("/api/map/alerts");
     expect(res.status).toBe(200);
-    expect(res.body.items).toEqual([]);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(res.body.items.length).toBeGreaterThan(0);
+    expect(res.body.items[0]).toHaveProperty("severity");
+    expect(res.body.items[0]).toHaveProperty("explanation");
   });
 
   it("returns flood-affected fields", async () => {
@@ -289,7 +292,7 @@ describe("GET /api/admin/*", () => {
   it("sources", async () => {
     const res = await request(app).get("/api/admin/sources");
     expect(res.status).toBe(200);
-    expect(res.body.items.length).toBe(7);
+    expect(res.body.items.length).toBe(8);
   });
   it("audit-log", async () => {
     const res = await request(app).get("/api/admin/audit-log?limit=5");

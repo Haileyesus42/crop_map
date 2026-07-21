@@ -31,9 +31,19 @@ router.get("/fields", (req, res) => {
   res.json({ items });
 });
 
-// Placeholder until the Prompt-2 anomaly engine populates a real `alerts` table.
 router.get("/alerts", (_req, res) => {
-  res.json({ items: [], note: "Alert detection is not wired up yet — see the anomaly engine milestone." });
+  const rows = db.prepare(`
+    SELECT a.id, a.field_id, a.kebele, a.crop, a.type, a.severity, a.status, a.detected_at, a.last_seen_at, a.context_json,
+           f.centroid_lat, f.centroid_lng
+    FROM alerts a LEFT JOIN fields f ON f.id = a.field_id
+    WHERE a.status IN ('open', 'assigned', 'visited')
+  `).all() as any[];
+  const items = parseJsonRows(rows, ["context_json"]).map((r) => ({
+    ...r,
+    explanation: r.context_json?.explanation ?? null,
+    context_json: undefined,
+  }));
+  res.json({ items });
 });
 
 router.get("/flood", (_req, res) => {
