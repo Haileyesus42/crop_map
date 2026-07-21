@@ -1,0 +1,190 @@
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Brand — greens/earth tones for an agricultural monitoring platform */
+  --brand-900: #0f2b17;
+  --brand-800: #143a1e;
+  --brand-700: #1b4d28;
+  --brand-600: #226334;
+  --brand-500: #2f7d42;
+  --brand-400: #4f9c5c;
+  --brand-300: #8ec59a;
+  --brand-100: #e2f2e5;
+
+  --accent-600: #92650e;
+  --accent-500: #b8860b;
+  --accent-100: #f6ecd3;
+
+  /* Semantic */
+  --success-600: #15803d;
+  --success-500: #22c55e;
+  --success-100: #dcfce7;
+  --warning-600: #b45309;
+  --warning-500: #f59e0b;
+  --warning-100: #fef3c7;
+  --danger-600: #b91c1c;
+  --danger-500: #ef4444;
+  --danger-100: #fee2e2;
+  --info-600: #1d4ed8;
+  --info-500: #3b82f6;
+  --info-100: #dbeafe;
+
+  /* Neutrals (light theme default) — slightly warm to pair with the earth palette */
+  --gray-950: #0f1410;
+  --gray-900: #1a2117;
+  --gray-800: #2b342a;
+  --gray-700: #434f40;
+  --gray-600: #5c6a58;
+  --gray-500: #778573;
+  --gray-400: #a2ac9e;
+  --gray-300: #cdd3ca;
+  --gray-200: #e5e8e2;
+  --gray-100: #f2f4f0;
+  --gray-50: #f9faf8;
+
+  --bg-app: var(--gray-50);
+  --bg-surface: #ffffff;
+  --bg-surface-raised: #ffffff;
+  --bg-sidebar: var(--brand-900);
+  --bg-subtle: var(--gray-100);
+  --bg-hover: var(--gray-100);
+
+  --text-primary: var(--gray-900);
+  --text-secondary: var(--gray-600);
+  --text-tertiary: var(--gray-400);
+  --text-inverse: #ffffff;
+  --text-on-brand: #ffffff;
+
+  --border-default: var(--gray-200);
+  --border-strong: var(--gray-300);
+
+  --shadow-sm: 0 1px 1px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, 0.10);
+  --shadow-lg: 0 2px 6px rgba(15, 23, 42, 0.16);
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --sidebar-width: 248px;
+  --sidebar-width-collapsed: 68px;
+  --topbar-height: 60px;
+
+  /* Chart categorical series — validated ordering (dataviz skill reference palette),
+     re-validated against this app's own surfaces. Keep this fixed order; never cycle. */
+  --series-1: #2a78d6; /* blue */
+  --series-2: #eb6834; /* orange */
+  --series-3: #1baf7a; /* aqua */
+  --series-4: #eda100; /* yellow */
+  --series-5: #e87ba4; /* magenta */
+  --series-6: #008300; /* green */
+  --series-7: #4a3aa7; /* violet */
+  --series-8: #e34948; /* red */
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-muted: #898781;
+
+  /* Field-condition palette used on the map and in condition badges */
+  --condition-good: #2f7d42;
+  --condition-watch: #b8860b;
+  --condition-stress: #c0392b;
+  --condition-no-data: #9aa196;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #0e1512;
+  --bg-surface: #141c17;
+  --bg-surface-raised: #1a251e;
+  --bg-sidebar: #0a1410;
+  --bg-subtle: #1a251e;
+  --bg-hover: #202d24;
+
+  --text-primary: #e8ede6;
+  --text-secondary: #a8b5a3;
+  --text-tertiary: #6d7a68;
+  --text-inverse: #0e1512;
+
+  --border-default: #223022;
+  --border-strong: #2c3f2c;
+
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.5);
+
+  --brand-100: #16301d;
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #383835;
+  --chart-muted: #898781;
+
+  --condition-good: #4f9c5c;
+  --condition-watch: #c9971a;
+  --condition-stress: #e0685a;
+  --condition-no-data: #6d7a68;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-app: #0e1512;
+    --bg-surface: #141c17;
+    --bg-surface-raised: #1a251e;
+    --bg-sidebar: #0a1410;
+    --bg-subtle: #1a251e;
+    --bg-hover: #202d24;
+
+    --text-primary: #e8ede6;
+    --text-secondary: #a8b5a3;
+    --text-tertiary: #6d7a68;
+    --text-inverse: #0e1512;
+
+    --border-default: #223022;
+    --border-strong: #2c3f2c;
+
+    --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.5);
+
+    --brand-100: #16301d;
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --series-8: #e66767;
+    --chart-grid: #2c2c2a;
+    --chart-axis: #383835;
+    --chart-muted: #898781;
+
+    --condition-good: #4f9c5c;
+    --condition-watch: #c9971a;
+    --condition-stress: #e0685a;
+    --condition-no-data: #6d7a68;
+  }
+}

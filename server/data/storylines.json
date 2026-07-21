@@ -1,0 +1,75 @@
+{
+  "stress_midseason_collapse": [
+    "FLD-000115",
+    "FLD-000300",
+    "FLD-000670",
+    "FLD-000452",
+    "FLD-000035",
+    "FLD-000243",
+    "FLD-000365",
+    "FLD-000374",
+    "FLD-000433",
+    "FLD-000148"
+  ],
+  "late_or_failed_greenup": [
+    "FLD-000033",
+    "FLD-000204",
+    "FLD-000274",
+    "FLD-000304",
+    "FLD-000157",
+    "FLD-000419",
+    "FLD-000545",
+    "FLD-000307"
+  ],
+  "flood_affected_2025": [
+    "FLD-000564",
+    "FLD-000460",
+    "FLD-000565",
+    "FLD-000691",
+    "FLD-000125",
+    "FLD-000208"
+  ],
+  "abandoned": [
+    "FLD-000794",
+    "FLD-000570",
+    "FLD-000226",
+    "FLD-000649",
+    "FLD-000022"
+  ],
+  "converted_to_nonag": [
+    "FLD-000006",
+    "FLD-000269",
+    "FLD-000504",
+    "FLD-000263"
+  ],
+  "crop_mismatch": [
+    {
+      "id": "FLD-000216",
+      "overrideCrop": "teff"
+    },
+    {
+      "id": "FLD-000509",
+      "overrideCrop": "finger_millet"
+    },
+    {
+      "id": "FLD-000333",
+      "overrideCrop": "teff"
+    },
+    {
+      "id": "FLD-000652",
+      "overrideCrop": "finger_millet"
+    },
+    {
+      "id": "FLD-000152",
+      "overrideCrop": "maize"
+    },
+    {
+      "id": "FLD-000588",
+      "overrideCrop": "maize"
+    },
+    {
+      "id": "FLD-000755",
+      "overrideCrop": "wheat"
+    }
+  ]
+}
