@@ -1,0 +1,13 @@
+# Core — needed for every script (no GEE dependency)
+shapely>=2.0
+pandas>=2.0
+numpy>=1.26
+matplotlib>=3.8
+
+# Google Earth Engine backend — needed only for s2_series.py / s1_series.py / run_all.py.
+# Free tier is for research/nonprofit use only; see README.md#licensing before using
+# this for a commercial pilot.
+earthengine-api>=1.0.0
+
+# Dev / tests
+pytest>=8.0

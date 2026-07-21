@@ -68,7 +68,7 @@ export function runAnomalyEngine(db: ReturnType<typeof openDb>) {
   const inRange = (dateStr: string, start: string, end: string) => dateStr >= start && dateStr <= end;
 
   const decisions: AlertDecision[] = [];
-  const selfBaselineByCohortKey = new Map<string, { fieldId: string; selfBaseline: SelfBaselineResult; kebele: string; crop: string }[]>();
+  const selfBaselineByCohortKey = new Map<string, { fieldId: string; selfBaseline: SelfBaselineResult; hasAnyPriorYearData: boolean; kebele: string; crop: string }[]>();
   const cohortPlantingByKey = new Map<string, { fieldId: string; plantingDate: string; series: OpticalObs[] }[]>();
 
   // ---- Pass 1: per-field self-baseline, calendar checks, flood, conversion ----
@@ -120,16 +120,21 @@ export function runAnomalyEngine(db: ReturnType<typeof openDb>) {
       // grown are valid baseline material — a field that grew khat (near-constant curve)
       // in 2023/2024 and teff (sharply seasonal) in 2025 has no meaningful "normal" to
       // compare against; mixing them in produced enormous spurious deficits/surpluses
-      // during calibration. A crop change is exactly the no-history case Prompt 3 will
-      // need to handle gracefully for newly-registered fields too.
+      // during calibration.
       const priorSeries = [2023, 2024]
         .filter((y) => seasons.find((s) => s.season_year === y)?.crop === season2025.crop)
         .map((y) => s2Valid.filter((o) => inYear(o, y)));
       const selfBaseline = detectSelfBaselineAnomaly(currentSeasonSeries, priorSeries);
+      // Distinct from "self-baseline had no crop-matched comparison years" above: this
+      // is "does the field have ANY observation history at all before this season" —
+      // true short/no-history (a newly-registered field once real ingestion is running)
+      // vs. an established field whose rotation simply changed, which is a completely
+      // ordinary case that shouldn't trigger the cohort-only fallback below.
+      const hasAnyPriorYearData = [2023, 2024].some((y) => s2Valid.some((o) => inYear(o, y)));
 
       const cohortKey = `${field.kebele}::${season2025.crop}`;
       const list = selfBaselineByCohortKey.get(cohortKey) ?? [];
-      list.push({ fieldId: field.id, selfBaseline, kebele: field.kebele, crop: season2025.crop });
+      list.push({ fieldId: field.id, selfBaseline, hasAnyPriorYearData, kebele: field.kebele, crop: season2025.crop });
       selfBaselineByCohortKey.set(cohortKey, list);
       const plist = cohortPlantingByKey.get(cohortKey) ?? [];
       plist.push({ fieldId: field.id, plantingDate, series: currentSeasonSeries });
@@ -204,6 +209,36 @@ export function runAnomalyEngine(db: ReturnType<typeof openDb>) {
     // against a region-wide decline turning into one alert per field.
     const plantingList = cohortPlantingByKey.get(cohortKey) ?? [];
     for (const m of members) {
+      const target = plantingList.find((p) => p.fieldId === m.fieldId)!;
+
+      // Cohort-only mode: a field with NO observation history at all before this season
+      // (a newly-registered field, once real ingestion is running against a live
+      // archive that's still building up) can never evaluate self-baseline. Rather than
+      // silently never alerting on such fields, fall back to cohort comparison alone,
+      // requiring a larger cohort than usual since there's no self-baseline
+      // corroboration to lean on. An established field whose crop rotation simply
+      // changed (has history, just not for this crop) does NOT get this treatment —
+      // that's an ordinary case, not a short-history one, and forcing cohort-only
+      // detection on it reintroduced a lot of false positives during calibration.
+      if (!m.hasAnyPriorYearData) {
+        const peers = plantingList.filter((p) => p.fieldId !== m.fieldId && Math.abs(daysBetween(target.plantingDate, p.plantingDate)) <= 15)
+          .map((p) => ({ fieldId: p.fieldId, series: p.series }));
+        const cohortOnly = detectCohortAnomaly(target.series, peers, { minCohortSize: 5 });
+        if (!cohortOnly.flagged) continue;
+        const runStartDate = cohortOnly.run ? target.series[cohortOnly.run.startIndex]?.obs_date : undefined;
+        decisions.push({
+          fieldId: m.fieldId, kebele, crop, type: "underperformance",
+          severity: severityForUnderperformance(null, cohortOnly.run?.length ?? 0),
+          detectedAt: runStartDate ?? asOfDate, lastSeenAt: asOfDate,
+          context: {
+            cohort_only_mode: true, self_baseline_available: false,
+            cohort_size: cohortOnly.cohortSize, cohort_p15: cohortOnly.cohortP15, cohort_flagged: cohortOnly.flagged,
+          },
+          explanation: `${explainUnderperformance({ crop, kebele, deficitPct: null, cohortFlagged: true })} This field has no prior-year history yet, so this is based on cohort comparison alone.`,
+        });
+        continue;
+      }
+
       if (!m.selfBaseline.flagged) continue;
       // Final sanity gate regardless of which path (2-consecutive run vs. single severe
       // outlier) flagged it: the deficit needs to be meaningful in absolute terms too.
@@ -212,7 +247,6 @@ export function runAnomalyEngine(db: ReturnType<typeof openDb>) {
       // ordinary field-to-field variation that happens to graze a tight baseline band.
       const meaningfulDeficit = (m.selfBaseline.deficitPct ?? 0) >= 0.22 || (m.selfBaseline.latestNdvi ?? 1) < 0.18;
       if (!meaningfulDeficit) continue;
-      const target = plantingList.find((p) => p.fieldId === m.fieldId)!;
       const peers = plantingList.filter((p) => p.fieldId !== m.fieldId && Math.abs(daysBetween(target.plantingDate, p.plantingDate)) <= 15)
         .map((p) => ({ fieldId: p.fieldId, series: p.series }));
       const cohortResult = detectCohortAnomaly(target.series, peers);

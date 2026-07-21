@@ -98,8 +98,13 @@ CREATE TABLE field_index_series (
   evi REAL,
   savi REAL,
   vv_backscatter REAL,
+  vh_backscatter REAL,
+  vh_vv_ratio REAL,
   cloud_frac REAL NOT NULL DEFAULT 0,
-  valid INTEGER NOT NULL DEFAULT 1
+  valid INTEGER NOT NULL DEFAULT 1,
+  -- 'synthetic' for seed-generated rows; 'gee_s2_l2a' | 'gee_s1_grd' (or an alternate
+  -- backend's tag) once scripts/ingest has loaded real Sentinel observations.
+  source_detail TEXT NOT NULL DEFAULT 'synthetic'
 );
 
 CREATE TABLE observation_event (
@@ -188,6 +193,9 @@ CREATE INDEX idx_fields_centroid ON fields(centroid_lat, centroid_lng);
 CREATE INDEX idx_seasons_field ON field_seasons(field_id);
 CREATE INDEX idx_seasons_year_season ON field_seasons(season_year, season);
 CREATE INDEX idx_series_field_date ON field_index_series(field_id, obs_date);
+-- One row per field per observation date per source — what the real ingestion
+-- pipeline's upsert (scripts/ingest/load_db.py) keys its ON CONFLICT on.
+CREATE UNIQUE INDEX idx_series_unique ON field_index_series(field_id, obs_date, source);
 CREATE INDEX idx_events_field ON observation_event(field_id);
 CREATE INDEX idx_events_date ON observation_event(event_date);
 CREATE INDEX idx_events_type ON observation_event(event_type);
