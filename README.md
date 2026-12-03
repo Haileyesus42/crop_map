@@ -326,3 +326,7 @@ only detection for such fields rather than silently never alerting on them.
   for exploring the four roles.
 - Kebele administrative boundaries on the map are an approximate convex hull over each
   kebele's field centroids, not authoritative GIS boundary data.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
