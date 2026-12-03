@@ -1,4 +1,5 @@
 # Crop Monitoring Platform (Prototype)
+ [![CI](https://github.com/Haileyesus42/crop_map/actions/workflows/ci.yml/badge.svg)](https://github.com/Haileyesus42/crop_map/actions/workflows/ci.yml)
 
 A **field-specific, calendar-aware crop monitoring platform** for one pilot woreda —
 Bahir Dar Zuria, Amhara, Ethiopia — not a generic satellite-imagery viewer. It tracks
