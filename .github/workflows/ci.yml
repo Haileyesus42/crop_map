@@ -26,5 +26,8 @@ jobs:
       - name: Generate the seeded SQLite database
         run: npm run seed
 
+      - name: Run the anomaly detection engine
+        run: npm run engine
+
       - name: Run server tests
         run: npm test
